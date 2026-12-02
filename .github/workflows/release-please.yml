@@ -4,17 +4,34 @@ on:
     branches:
       - main
 
+# release-please acts with the rain-sdk-release App token below, not GITHUB_TOKEN:
+# releases created with GITHUB_TOKEN don't trigger publish-npm.yml.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-please:
     if: github.repository == 'Rain-Global/rain-sdk-typescript'
     runs-on: ubuntu-latest
+    # Holds RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY. Deployments are limited to main,
+    # so a workflow on another branch can't read the key.
+    environment: release-please
 
     steps:
+      - name: Mint rain-sdk-release token
+        id: app-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: Rain-Global
+          repositories: rain-sdk-typescript
+          # Only what release-please uses: the release PR, its labels, tags and releases.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
       - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         id: release
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
